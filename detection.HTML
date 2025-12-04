@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>FNR Detection System - Full</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-left:#f6f7fb;
+    --sidebar-grad-start:#3a2fa7;
+    --sidebar-grad-end:#6f3be0;
+    --card:#fff;
+    --muted:#98a6c6;
+    --accent1:#6e8cff;
+    --accent2:#ff7d8a;
+    --success:#00ff7f;
+    --danger:#ff6b6b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Poppins,system-ui,-apple-system,Segoe UI,Roboto,Arial;background:linear-gradient(90deg,#2b3d8f,#6b3bdc);padding:28px;color:#122;}
+  .container{
+    max-width:1300px;margin:0 auto;display:grid;grid-template-columns: 1fr 380px;gap:22px;
+  }
+  header{grid-column:1/-1;color:#fff;margin-bottom:8px}
+  header h1{margin:0;font-size:30px;font-weight:800;letter-spacing:0.2px}
+  header p{margin:6px 0 0; color: rgba(255,255,255,0.9); font-weight:500}
+
+  /* left panel */
+  .left-card{background:var(--bg-left);border-radius:18px;padding:18px;box-shadow:0 12px 40px rgba(2,6,23,0.35);}
+  .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  .mode{font-weight:700;color:#24324a}
+  .count{color:#5b6b86}
+
+  .video-wrap{position:relative;border-radius:14px;overflow:hidden;background:#000;height:640px;border:6px solid #fff}
+  video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+  canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+
+  .badge{
+    position:absolute;left:18px;top:18px;background:rgba(0,0,0,0.6);color:#fff;padding:10px;border-radius:12px;font-weight:600;font-size:13px;
+  }
+  .fps{
+    position:absolute;right:18px;top:18px;background:#0b0b0b;color:#7fff7f;padding:8px 10px;border-radius:10px;font-weight:700;
+  }
+
+  .controls{display:flex;gap:14px;align-items:center;margin-top:16px;justify-content:space-between}
+  .btn{
+    flex:1;padding:12px 18px;border-radius:12px;border:none;font-weight:700;cursor:pointer;color:#fff;
+    box-shadow:0 8px 20px rgba(123,91,255,0.18);
+  }
+  .btn-stop{background:linear-gradient(90deg,#ff8fb3,#ff6b9f)}
+  .btn-photo{background:linear-gradient(90deg,#40e0ff,#6ec7ff);}
+
+  /* stats boxes */
+  .stats{display:flex;gap:18px;margin-top:16px}
+  .stat{
+    flex:1;background:linear-gradient(180deg,#6e8cff,#7b5bff);padding:22px;border-radius:14px;color:#fff;font-weight:800;text-align:center;
+    box-shadow:0 10px 30px rgba(91,48,178,0.18);
+  }
+  .stat small{display:block;font-weight:400;font-size:13px;color:rgba(255,255,255,0.9);margin-top:6px}
+
+  /* right sidebar */
+  .sidebar{background:linear-gradient(180deg,var(--sidebar-grad-start),var(--sidebar-grad-end));padding:18px;border-radius:18px;box-shadow:0 12px 40px rgba(3,8,40,0.35);color:#fff;height:100%}
+  .card{background:rgba(255,255,255,0.06);padding:14px;border-radius:12px;margin-bottom:14px}
+  .card h3{margin:0 0 8px;color:#fff}
+  .color-swatch{width:86px;height:86px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,0.25);background:#3b2a2a}
+  .meta small{display:block;color:rgba(255,255,255,0.8);margin-top:6px}
+
+  .distance-big{
+    background:linear-gradient(180deg,#6e8cff,#7b5bff);
+    padding:26px;border-radius:12px;text-align:center;color:#fff;font-weight:800;font-size:34px;
+    box-shadow:0 14px 40px rgba(0,0,0,0.18)
+  }
+
+  .detail-list{margin-top:12px;background:rgba(255,255,255,0.06);padding:12px;border-radius:10px;color:rgba(255,255,255,0.95)}
+  .detail-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.03)}
+  .detail-row:last-child{border-bottom:none}
+
+  /* settings inside sidebar */
+  .settings .label{display:flex;justify-content:space-between;align-items:center}
+  input[type="range"]{width:100%}
+
+  /* objects list 90 */
+  .obj-list{max-height:220px;overflow:auto;padding:8px;border-radius:10px;background:rgba(255,255,255,0.06)}
+  .obj-item{padding:8px;border-radius:8px;background:rgba(255,255,255,0.03);margin-bottom:8px;color:#fff;font-weight:600}
+
+  /* responsive */
+  @media(max-width:1120px){
+    .container{grid-template-columns:1fr}
+    .sidebar{order:2}
+    .left-card{order:1}
+  }
+</style>
+</head>
+<body>
+<div style="max-width:1400px;margin:0 auto">
+
+<header>
+  <h1>FNR Detection System</h1>
+  <p>Deteksi Objek, Warna & Jarak Secara Realtime • COCO-SSD</p>
+</header>
+
+<div class="container">
+
+  <!-- LEFT -->
+  <div class="left-card">
+    <div class="topbar">
+      <div class="mode">Mode: <span id="modeLabel">Semua Aktif</span></div>
+      <div class="count">Total Objek: <strong id="objCount">0</strong></div>
+    </div>
+
+    <div class="video-wrap" id="videoWrap">
+      <video id="cam" autoplay muted playsinline></video>
+      <canvas id="overlay"></canvas>
+
+      <div class="badge" id="badgeTop">
+        🎯 Warna: <span id="detectedName">Tidak Dikenal</span><br>
+        📏 Jarak: <span id="detectedDist">-</span>
+      </div>
+
+      <div class="fps" id="fps">FPS: 0</div>
+    </div>
+
+    <div class="controls">
+      <button id="stopBtn" class="btn btn-stop">⏸ Berhenti</button>
+      <button id="photoBtn" class="btn btn-photo">📸 Ambil Foto</button>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <div id="totalObjs" style="font-size:30px">0</div>
+        <small>Total Objek</small>
+      </div>
+      <div class="stat">
+        <div id="uniqueObjs" style="font-size:30px">0</div>
+        <small>Jenis Objek</small>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RIGHT SIDEBAR -->
+  <aside class="sidebar">
+    <div class="card">
+      <h3>Deteksi Warna</h3>
+      <div style="display:flex;gap:12px;align-items:center">
+        <div class="color-swatch" id="swatch"></div>
+        <div class="meta">
+          <div style="font-weight:800" id="colorName">Tidak Dikenal</div>
+          <small id="rgbText">RGB: -</small>
+          <small id="hexText">HEX: -</small>
+          <small id="hslText">HSL: -</small>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Deteksi Jarak</h3>
+      <div class="distance-big" id="distanceBig">-</div>
+
+      <div class="detail-list" id="detailList">
+        <div class="detail-row"><div>Lebar Objek:</div><div id="objWidth">- px</div></div>
+        <div class="detail-row"><div>Tinggi Objek:</div><div id="objHeight">- px</div></div>
+        <div class="detail-row"><div>Objek Target:</div><div id="objTarget">-</div></div>
+      </div>
+    </div>
+
+    <div class="card settings">
+      <h3>Pengaturan</h3>
+      <div style="margin-bottom:10px">
+        <div class="label"><span>Confidence Threshold</span><span id="confVal">0.50</span></div>
+        <input type="range" id="confSlider" min="0.01" max="1" step="0.01" value="0.5">
+      </div>
+      <div style="margin-bottom:10px">
+        <div class="label"><span>Max Detections</span><span id="maxDetVal">20</span></div>
+        <input type="range" id="maxDetSlider" min="1" max="50" step="1" value="20">
+      </div>
+      <div>
+        <div class="label"><span>Focal Length (px)</span><span id="focalVal">400</span></div>
+        <input type="range" id="focalSlider" min="100" max="1500" step="10" value="400">
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Daftar 90 Objek COCO</h3>
+      <div id="allObjects" class="obj-list"></div>
+    </div>
+
+  </aside>
+
+</div>
+</div>
+
+<!-- TF JS -->
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.11.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.2/dist/coco-ssd.min.js"></script>
+
+<script>
+/* ---------------------------
+   Setup & Elements
+   --------------------------- */
+const video = document.getElementById('cam');
+const overlay = document.getElementById('overlay');
+const ctx = overlay.getContext('2d');
+const fpsEl = document.getElementById('fps');
+const objCountEl = document.getElementById('objCount');
+const totalObjsEl = document.getElementById('totalObjs');
+const uniqueObjsEl = document.getElementById('uniqueObjs');
+const swatchEl = document.getElementById('swatch');
+const colorNameEl = document.getElementById('colorName');
+const rgbText = document.getElementById('rgbText');
+const hexText = document.getElementById('hexText');
+const hslText = document.getElementById('hslText');
+const distanceBig = document.getElementById('distanceBig');
+const objWidthEl = document.getElementById('objWidth');
+const objHeightEl = document.getElementById('objHeight');
+const objTargetEl = document.getElementById('objTarget');
+const detectedNameBadge = document.getElementById('detectedName');
+const detectedDistBadge = document.getElementById('detectedDist');
+
+const stopBtn = document.getElementById('stopBtn');
+const photoBtn = document.getElementById('photoBtn');
+
+// settings
+const confSlider = document.getElementById('confSlider');
+const confVal = document.getElementById('confVal');
+const maxDetSlider = document.getElementById('maxDetSlider');
+const maxDetVal = document.getElementById('maxDetVal');
+const focalSlider = document.getElementById('focalSlider');
+const focalVal = document.getElementById('focalVal');
+
+let CONF = parseFloat(confSlider.value);
+let MAX_DET = parseInt(maxDetSlider.value);
+let FOCAL = parseInt(focalSlider.value);
+
+confSlider.oninput = ()=>{ CONF = parseFloat(confSlider.value); confVal.textContent = CONF.toFixed(2); };
+maxDetSlider.oninput = ()=>{ MAX_DET = parseInt(maxDetSlider.value); maxDetVal.textContent = MAX_DET; };
+focalSlider.oninput = ()=>{ FOCAL = parseInt(focalSlider.value); focalVal.textContent = FOCAL; };
+
+/* ---------------------------
+   COCO Classes (90)
+   --------------------------- */
+const COCO_CLASSES_90 = [
+  "person","bicycle","car","motorcycle","airplane","bus","train","truck","boat",
+  "traffic light","fire hydrant","stop sign","parking meter","bench",
+  "bird","cat","dog","horse","sheep","cow","elephant","bear","zebra","giraffe",
+  "backpack","umbrella","handbag","tie","suitcase",
+  "frisbee","skis","snowboard","sports ball","kite","baseball bat","baseball glove",
+  "skateboard","surfboard","tennis racket",
+  "bottle","wine glass","cup","fork","knife","spoon","bowl",
+  "banana","apple","sandwich","orange","broccoli","carrot","hot dog","pizza",
+  "donut","cake",
+  "chair","couch","potted plant","bed","dining table","toilet",
+  "tv","laptop","mouse","remote","keyboard","cell phone",
+  "microwave","oven","toaster","sink","refrigerator",
+  "book","clock","vase","scissors","teddy bear","hair drier","toothbrush"
+];
+
+/* render list in sidebar */
+const allObjectsEl = document.getElementById('allObjects');
+COCO_CLASSES_90.forEach(c=>{
+  const el = document.createElement('div');
+  el.className='obj-item';
+  el.textContent = c;
+  allObjectsEl.appendChild(el);
+});
+
+/* ---------------------------
+   Model & State
+   --------------------------- */
+let model = null;
+let stream = null;
+let running = false;
+
+let lastTime = performance.now();
+let frames = 0;
+
+/* ---------------------------
+   Start camera + load model
+   --------------------------- */
+async function start(){
+  if(running) return;
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({video:{width:1280,height:720}, audio:false});
+    video.srcObject = stream;
+    await video.play();
+
+    overlay.width = video.videoWidth;
+    overlay.height = video.videoHeight;
+
+    if(!model){
+      model = await cocoSsd.load();
+      console.log('Model COCO-SSD loaded');
+    }
+    running = true;
+    detectLoop();
+  }catch(err){
+    alert('Gagal akses kamera: '+err.message);
+    console.error(err);
+  }
+}
+
+/* ---------------------------
+   Stop camera
+   --------------------------- */
+function stop(){
+  running = false;
+  if(stream){
+    stream.getTracks().forEach(t=>t.stop());
+    stream = null;
+  }
+  ctx.clearRect(0,0,overlay.width,overlay.height);
+}
+
+/* ---------------------------
+   Detection loop (multi-object)
+   --------------------------- */
+async function detectLoop(){
+  if(!running) return;
+
+  let preds = [];
+  try {
+    preds = await model.detect(video, MAX_DET);
+  } catch(e){
+    console.warn('detect error', e);
+    preds = [];
+  }
+
+  // apply confidence filter
+  preds = preds.filter(p=>p.score >= CONF);
+
+  // fps
+  frames++;
+  const now = performance.now();
+  if(now - lastTime >= 1000){
+    fpsEl.textContent = 'FPS: ' + frames;
+    frames = 0;
+    lastTime = now;
+  }
+
+  // clear
+  ctx.clearRect(0,0,overlay.width,overlay.height);
+
+  // draw each prediction and compute metrics
+  let total = preds.length;
+  let uniqueSet = new Set();
+  let nearest = null;
+  let largestH = 0;
+
+  for(let p of preds){
+    const [x,y,w,h] = p.bbox;
+    const drawX = overlay.width - (x + w); // mirror correction
+
+    // box
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#00ff33';
+    ctx.fillStyle = '#00ff33';
+    roundRect(ctx, drawX, y, w, h, 8);
+    ctx.stroke();
+
+    // label bg
+    const label = `${p.class} ${Math.round(p.score*100)}%`;
+    ctx.font = '18px Poppins, sans-serif';
+    const textW = ctx.measureText(label).width + 12;
+    ctx.fillStyle = '#00ff33';
+    ctx.fillRect(drawX, y - 28, textW, 26);
+
+    // label text
+    ctx.fillStyle = '#002700';
+    ctx.fillText(label, drawX + 6, y - 6);
+
+    // distance badge under box
+    const dist = estimateDistance(h);
+    ctx.fillStyle = '#00ff33';
+    ctx.fillRect(drawX, y + h + 6, 90, 28);
+    ctx.fillStyle = '#002700';
+    ctx.font = '14px Poppins';
+    ctx.fillText(dist.toFixed(2)+' m', drawX + 8, y + h + 26);
+
+    // update stats
+    total = total;
+    uniqueSet.add(p.class);
+
+    // select nearest by dist (smallest)
+    if(nearest === null || dist < nearest.dist){
+      nearest = {dist, cls: p.class, w: Math.round(w), h: Math.round(h)};
+    }
+    if(h > largestH) largestH = h;
+  }
+
+  // update sidebar lists & stats
+  objCountEl.textContent = total;
+  totalObjsEl.textContent = total;
+  uniqueObjsEl.textContent = uniqueSet.size;
+
+  // sample center pixel color & update
+  const color = sampleCenter();
+  updateColorUI(color);
+
+  // update distance panel (nearest)
+  if(nearest){
+    distanceBig.textContent = nearest.dist.toFixed(2) + ' m';
+    objWidthEl.textContent = nearest.w + ' px';
+    objHeightEl.textContent = nearest.h + ' px';
+    objTargetEl.textContent = nearest.cls;
+    detectedDistBadge.textContent = nearest.dist.toFixed(2) + ' m';
+  } else {
+    distanceBig.textContent = '-';
+    objWidthEl.textContent = '- px';
+    objHeightEl.textContent = '- px';
+    objTargetEl.textContent = '-';
+    detectedDistBadge.textContent = '-';
+  }
+
+  // draw center crosshair
+  drawCrosshair();
+
+  // next frame
+  requestAnimationFrame(detectLoop);
+}
+
+/* ---------------------------
+   Helpers
+   --------------------------- */
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.lineTo(x+w-r,y);
+  ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx.lineTo(x+w,y+h-r);
+  ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  ctx.lineTo(x+r,y+h);
+  ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+  ctx.lineTo(x,y+r);
+  ctx.quadraticCurveTo(x,y,x+r,y);
+  ctx.closePath();
+}
+
+function drawCrosshair(){
+  const cx = overlay.width/2;
+  const cy = overlay.height/2;
+  ctx.strokeStyle = '#00ff7f';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 18, 0, Math.PI*2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx-28, cy); ctx.lineTo(cx-8, cy);
+  ctx.moveTo(cx+8, cy); ctx.lineTo(cx+28, cy);
+  ctx.moveTo(cx, cy-28); ctx.lineTo(cx, cy-8);
+  ctx.moveTo(cx, cy+8); ctx.lineTo(cx, cy+28);
+  ctx.stroke();
+}
+
+/* sample small region around center and average */
+function sampleCenter(){
+  const tmp = document.createElement('canvas');
+  tmp.width = video.videoWidth;
+  tmp.height = video.videoHeight;
+  const tctx = tmp.getContext('2d');
+  tctx.drawImage(video, 0, 0, tmp.width, tmp.height);
+  const cx = Math.floor(tmp.width/2);
+  const cy = Math.floor(tmp.height/2);
+  const size = 5;
+  const sx = Math.max(0, cx - Math.floor(size/2));
+  const sy = Math.max(0, cy - Math.floor(size/2));
+  try{
+    const data = tctx.getImageData(sx, sy, size, size).data;
+    let r=0,g=0,b=0,cnt=0;
+    for(let i=0;i<data.length;i+=4){
+      r += data[i]; g += data[i+1]; b += data[i+2]; cnt++;
+    }
+    return {r: Math.round(r/cnt), g: Math.round(g/cnt), b: Math.round(b/cnt)};
+  }catch(e){
+    return {r:0,g:0,b:0};
+  }
+}
+
+function rgbToHex(r,g,b){
+  return '#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase();
+}
+function rgbToHsl(r,g,b){
+  r/=255; g/=255; b/=255;
+  const max = Math.max(r,g,b), min = Math.min(r,g,b);
+  let h=0,s=0,l=(max+min)/2;
+  if(max!==min){
+    const d = max-min;
+    s = l>0.5 ? d/(2-max-min) : d/(max+min);
+    switch(max){
+      case r: h = (g-b)/d + (g<b?6:0); break;
+      case g: h = (b-r)/d + 2; break;
+      case b: h = (r-g)/d + 4; break;
+    }
+    h /= 6;
+  }
+  return [Math.round(h*360), Math.round(s*100), Math.round(l*100)];
+}
+
+/* simple color naming */
+function guessColorName(r,g,b){
+  const bright = (r+g+b)/3;
+  const diff = Math.max(r,g,b) - Math.min(r,g,b);
+  if(bright>200 && diff<20) return 'Putih';
+  if(bright<50 && diff<20) return 'Hitam';
+  if(diff<20) return 'Abu-abu';
+  if(r>180 && g<120 && b<120) return 'Merah';
+  if(g>170 && r<140 && b<140) return 'Hijau';
+  if(b>150 && r<120 && g<120) return 'Biru';
+  if(r>200 && g>200 && b<150) return 'Kuning';
+  if(r>120 && g>80 && b<80) return 'Coklat';
+  if(r>160 && g>110 && b>90) return 'Skin Tone';
+  return 'Lainnya';
+}
+
+function updateColorUI({r,g,b}){
+  const hex = rgbToHex(r,g,b);
+  const hsl = rgbToHsl(r,g,b);
+  const name = guessColorName(r,g,b);
+  swatchEl.style.background = hex;
+  colorNameEl.textContent = name;
+  rgbText.textContent = `RGB: ${r}, ${g}, ${b}`;
+  hexText.textContent = `HEX: ${hex}`;
+  hslText.textContent = `HSL: ${hsl[0]}°, ${hsl[1]}%, ${hsl[2]}%`;
+  detectedNameBadge.textContent = name;
+}
+
+/* distance estimation using focal length px heuristic */
+function estimateDistance(bboxHeightPx){
+  if(!bboxHeightPx || bboxHeightPx <= 0) return 0;
+  const meters = FOCAL / bboxHeightPx;
+  return Math.max(0.15, Math.min(10, meters));
+}
+
+/* ---------------------------
+   Photo capture (with overlay)
+   --------------------------- */
+photoBtn.addEventListener('click', ()=>{
+  // create a canvas same as overlay/video
+  const c = document.createElement('canvas');
+  c.width = overlay.width;
+  c.height = overlay.height;
+  const cctx = c.getContext('2d');
+
+  // draw video (not mirrored)
+  // To make photo not mirrored, draw flipped video
+  cctx.save();
+  cctx.scale(-1,1);
+  cctx.drawImage(video, -c.width, 0, c.width, c.height);
+  cctx.restore();
+
+  // draw overlay (copy from overlay canvas)
+  cctx.drawImage(overlay, 0, 0);
+
+  // download
+  const a = document.createElement('a');
+  a.href = c.toDataURL('image/png');
+  a.download = `snapshot_${Date.now()}.png`;
+  a.click();
+});
+
+/* STOP button toggles start/stop */
+stopBtn.addEventListener('click', ()=>{
+  if(running){
+    stop();
+    stopBtn.textContent = '▶ Mulai';
+    stopBtn.classList.remove('btn-stop');
+    stopBtn.classList.add('btn-photo');
+  } else {
+    start();
+    stopBtn.textContent = '⏸ Berhenti';
+    stopBtn.classList.remove('btn-photo');
+    stopBtn.classList.add('btn-stop');
+  }
+});
+
+/* start automatically on load */
+start();
+
+/* cleanup */
+window.addEventListener('beforeunload', ()=>{ stop(); });
+</script>
+</body>
+</html>
